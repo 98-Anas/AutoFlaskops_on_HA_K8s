@@ -25,4 +25,21 @@ dbservice:
   port: 3306
   targetPort: 3306
 
+# Secrets. There are no defaults: install fails until you give either an
+# existing Secret or all three values (both passwords and flaskSecretKey).
+mysql:
+  database: BucketList
+  # The app connects as this user, which only has rights on the database above.
+  user: flaskops
+  # Name of a Secret you created yourself (or through Vault) with the keys
+  # mysql-root-password, mysql-password and flask-secret-key. When set, the
+  # password values below and flaskSecretKey are ignored and the chart
+  # creates no Secret.
+  existingSecret: ""
+  # Only used when existingSecret is empty. Pass them at install time, for
+  # example with --set, rather than committing them to this file.
+  rootPassword: ""
+  password: ""
 
+# Signs the login session cookie. Only used when mysql.existingSecret is empty.
+flaskSecretKey: ""

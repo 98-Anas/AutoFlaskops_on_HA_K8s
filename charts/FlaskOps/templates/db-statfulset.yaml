@@ -25,14 +25,25 @@ spec:
           envFrom:
             - configMapRef:
                 name: db-cm
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "flaskops.dbSecretName" . }}
+                  key: mysql-root-password
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "flaskops.dbSecretName" . }}
+                  key: mysql-password
           ports:
             - containerPort: 3306
           readinessProbe:
-          tcpSocket:
-            port: 3306
-          initialDelaySeconds: 5
-          periodSeconds: 5
-          timeoutSeconds: 1
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 1
           volumeMounts:
             - name: mysql-data
               mountPath: /var/lib/mysql

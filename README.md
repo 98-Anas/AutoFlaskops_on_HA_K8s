@@ -164,7 +164,36 @@ the roles designed to install the cluster with one click also the ec2s all pre-c
 
 ```
 
-### 2. Deploy with ArgoCD (GitOps)
+### 2. Create the app secrets
+
+The chart ships no passwords. Before the first sync, create a Secret in the
+`flaskops` namespace with the database passwords and the Flask session key
+(or create it through Vault), then point the chart at it:
+
+```sh
+kubectl create namespace flaskops
+kubectl -n flaskops create secret generic flaskops-secrets \
+  --from-literal=mysql-root-password="$(openssl rand -base64 24)" \
+  --from-literal=mysql-password="$(openssl rand -base64 24)" \
+  --from-literal=flask-secret-key="$(openssl rand -hex 32)"
+```
+
+Set `mysql.existingSecret: flaskops-secrets` in `charts/FlaskOps/values.yaml`
+(or as a Helm parameter in `Gitops-Apps/flaskops.yaml`). For a plain
+`helm install` you can instead pass `--set mysql.rootPassword=...`,
+`--set mysql.password=...` and `--set flaskSecretKey=...`, and the chart makes
+the Secret. Rendering fails if neither is given.
+
+The app connects as the `flaskops` user, which only has rights on the
+`BucketList` database. MySQL creates that user the first time it starts on an
+empty volume; on a volume that was set up with the old root/root settings,
+create the user yourself or start from a fresh volume.
+
+The kustomize base works the same way: copy
+`kustomize/base/secrets.env.example` to `kustomize/base/secrets.env` (git
+ignores it), fill it in, then build.
+
+### 3. Deploy with ArgoCD (GitOps)
 # you need to push the repo to your github at first and edit applications with yours.
 ```sh
 kubectl apply -f Gitops-Apps/flaskops.yaml

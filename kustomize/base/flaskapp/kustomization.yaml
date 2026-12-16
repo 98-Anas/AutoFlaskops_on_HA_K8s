@@ -5,11 +5,11 @@ resources:
   - svc.yaml
   - depl.yaml
   - limit-range.yaml
+  - net-policy.yaml
 
 configMapGenerator:
 - name: flaskapp-cm
   literals:
-  - MYSQL_DATABASE_USER=root
-  - MYSQL_DATABASE_PASSWORD=root
+  - MYSQL_DATABASE_USER=flaskops
   - MYSQL_DATABASE_DB=BucketList
   - MYSQL_DATABASE_HOST=db-service

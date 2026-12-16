@@ -1,6 +1,7 @@
 -- Local database definition.
 
-CREATE DATABASE BucketList;
+-- IF NOT EXISTS: the MySQL image may already have made it from MYSQL_DATABASE
+CREATE DATABASE IF NOT EXISTS BucketList;
 
 
 CREATE TABLE `BucketList`.`tbl_user` (

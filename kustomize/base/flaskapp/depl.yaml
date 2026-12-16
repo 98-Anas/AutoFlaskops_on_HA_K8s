@@ -33,3 +33,14 @@ spec:
         envFrom:
           - configMapRef:
               name: flaskapp-cm
+        env:
+          - name: MYSQL_DATABASE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: app-secrets
+                key: MYSQL_PASSWORD
+          - name: FLASK_SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: app-secrets
+                key: FLASK_SECRET_KEY

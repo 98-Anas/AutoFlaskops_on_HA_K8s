@@ -20,3 +20,6 @@ __pycache__/
 coverage.xml
 htmlcov/
 .venv/
+
+# Real database passwords for the kustomize build
+kustomize/base/secrets.env

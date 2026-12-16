@@ -4,4 +4,11 @@ kind: Kustomization
 resources:
   - flaskapp/
   - mysql/
-  - net-policy.yaml
+
+# Passwords and the session key are read from secrets.env, which git
+# ignores. Copy secrets.env.example to secrets.env and fill it in before
+# building; the build fails without it.
+secretGenerator:
+- name: app-secrets
+  envs:
+  - secrets.env

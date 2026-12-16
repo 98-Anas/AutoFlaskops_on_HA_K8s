@@ -21,6 +21,17 @@ spec:
         envFrom:
           - configMapRef:
              name: app-cm
+        env:
+          - name: MYSQL_DATABASE_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ include "flaskops.dbSecretName" . }}
+                key: mysql-password
+          - name: FLASK_SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: {{ include "flaskops.dbSecretName" . }}
+                key: flask-secret-key
         ports:
         - containerPort: 5002
         readinessProbe:

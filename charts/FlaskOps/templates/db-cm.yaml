@@ -4,4 +4,7 @@ metadata:
   name: db-cm
   namespace: {{ .Values.namespace }}
 data:
-  MYSQL_ROOT_PASSWORD: "root"
+  # The MySQL image creates this database and an app user with rights on it
+  # only. Passwords come from the Secret, never from this ConfigMap.
+  MYSQL_DATABASE: {{ .Values.mysql.database | quote }}
+  MYSQL_USER: {{ .Values.mysql.user | quote }}
