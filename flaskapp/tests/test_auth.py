@@ -67,8 +67,12 @@ class TestDatabaseOperations:
         mock_connection = MagicMock()
         mock_connect.return_value = mock_connection
         
-        response = client.get('/')
-        # Connection should be established for any route
+        client.post('/signUp', data={
+            'inputName': 'Test User',
+            'inputEmail': 'test@example.com',
+            'inputPassword': 'testpassword123',
+        })
+        # Routes that touch the database open a connection
         assert mock_connect.called
     
     @patch('app.mysql.connect')
@@ -158,5 +162,5 @@ class TestErrorHandling:
             try:
                 json.loads(response.data)
                 assert True
-            except json.JSONDecodeError:
-                assert False, "Response is not valid JSON"
+            except json.JSONDecodeError as exc:
+                raise AssertionError("Response is not valid JSON") from exc
