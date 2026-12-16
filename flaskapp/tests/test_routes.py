@@ -27,7 +27,7 @@ class TestRoutes:
         """Test the showAddWish route."""
         response = client.get('/showAddWish')
         assert response.status_code == 200
-        assert b'addWish.html' in response.data or b'Add Wish' in response.data
+        assert b'inputTitle' in response.data
     
     def test_user_home_unauthorized(self, client):
         """Test userHome route without authentication."""
@@ -156,8 +156,8 @@ class TestRoutes:
     def test_get_wish_unauthorized(self, mock_connect, client):
         """Test getting wishes without authentication."""
         response = client.get('/getWish')
-        assert response.status_code == 200
-        assert b'Unauthorized Access' in response.data
+        assert response.status_code == 401
+        assert json.loads(response.data) == {'error': 'Unauthorized Access'}
     
     def test_user_home_with_session(self, client):
         """Test userHome route with valid session."""
@@ -166,4 +166,4 @@ class TestRoutes:
         
         response = client.get('/userHome')
         assert response.status_code == 200
-        assert b'userHome.html' in response.data or b'User Home' in response.data
+        assert b'/logout' in response.data

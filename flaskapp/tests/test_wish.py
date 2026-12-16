@@ -38,7 +38,8 @@ class TestWishManagement:
         })
         
         assert response.status_code == 200
-        assert b'error' in response.data
+        assert b'A wish needs a title' in response.data
+        mock_cursor.callproc.assert_not_called()
     
     @patch('app.mysql.connect')
     def test_get_wish_returns_json(self, mock_connect, client):

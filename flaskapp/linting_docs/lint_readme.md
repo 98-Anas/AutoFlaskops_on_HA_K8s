@@ -7,10 +7,10 @@ Linting ensures that the codebase remains clean, consistent, and free of common 
 
 ## 📦 Installation
 
-Install linting dependencies from `lintReqs.txt`:
+Install the linting tools (the `lint` dependency group in `pyproject.toml`):
 
 ```bash
-pip install -r lintReqs.txt
+uv sync --only-group lint
 ```
 
 ### Minimal requirements (for HTML report only)
@@ -98,8 +98,8 @@ lint:
   stage: lint
   image: python:3.12
   script:
-    - pip install -r lintReqs.txt
-    - flake8 app.py --format=html --htmldir=flake8-report --exit-zero
+    - uv sync --only-group lint
+    - uv run --no-sync flake8 app.py --format=html --htmldir=flake8-report --exit-zero
   artifacts:
     paths:
       - flake8-report

@@ -45,8 +45,12 @@ class TestAuthentication:
         response = client.get('/userHome')
         assert response.status_code == 200
     
-    def test_password_validation_edge_cases(self, client):
+    @patch('app.mysql.connect')
+    def test_password_validation_edge_cases(self, mock_connect, client):
         """Test password validation edge cases."""
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = []
+        mock_connect.return_value.cursor.return_value = mock_cursor
         test_cases = [
             {'inputEmail': '', 'inputPassword': ''},
             {'inputEmail': 'invalid-email', 'inputPassword': 'short'},
@@ -84,11 +88,13 @@ class TestDatabaseOperations:
         
         response = client.post('/signUp', data=sample_user_data)
         
-        # Verify stored procedure was called with correct parameters
-        mock_cursor.callproc.assert_called_with(
-            'sp_createUser',
-            ('Test User', 'test@example.com', 'testpassword123')
-        )
+        # Verify stored procedure was called with the name, email and a
+        # hash of the password (never the password itself)
+        name, args = mock_cursor.callproc.call_args[0]
+        assert name == 'sp_createUser'
+        assert args[:2] == ('Test User', 'test@example.com')
+        assert args[2] != 'testpassword123'
+        assert args[2].startswith('scrypt:')
     
     @patch('app.mysql.connect')
     def test_transaction_commit_on_success(self, mock_connect, client, sample_user_data):
@@ -158,9 +164,7 @@ class TestErrorHandling:
         """Test JSON response format for API endpoints."""
         # Test JSON response format
         response = client.get('/getWish')
-        if response.status_code == 200:
-            try:
-                json.loads(response.data)
-                assert True
-            except json.JSONDecodeError as exc:
-                raise AssertionError("Response is not valid JSON") from exc
+        try:
+            json.loads(response.data)
+        except json.JSONDecodeError as exc:
+            raise AssertionError("Response is not valid JSON") from exc

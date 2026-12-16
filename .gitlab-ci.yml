@@ -17,6 +17,7 @@ variables:
   # Image Tags
   FLASK_IMAGE_TAG: latest
   MYSQL_IMAGE_TAG: latest
+  UV_CACHE_DIR: "$CI_PROJECT_DIR/.cache/uv"
   
 # Container scanning
   CONTAINER_SCANNING_RECURSIVE: "true"
@@ -30,6 +31,7 @@ cache:
   key: "$CI_COMMIT_REF_SLUG"
   paths:
     - .cache/pip
+    - .cache/uv
     - flaskapp/.coverage
     - flaskapp/__pycache__
 
@@ -41,13 +43,14 @@ include:
 # ==================== TEST STAGE ====================
 unit_tests: 
   stage: test
-  image: python:3.9
+  image: python:3.13
   before_script:
     - cd flaskapp
-    - pip install -r requirements.txt
+    - pip install uv==0.11.32
+    - uv sync --frozen
   script:
     - echo "Running unit tests with coverage..."
-    - python3 run_tests.py || true
+    - uv run python run_tests.py
     - echo "✅ Unit tests completed!"
   coverage: '/TOTAL.*\s+(\d+%)$/'
   artifacts:
@@ -62,21 +65,22 @@ unit_tests:
     - master
     - develop
     - merge_requests
-  allow_failure: true
+  allow_failure: false  # failing tests should stop the pipeline
 
 # ==================== QUALITY STAGE ====================
 flake8:
   stage: lint
-  image: python:3.9-slim
+  image: python:3.13-slim
   before_script:
     - cd flaskapp
-    - pip install -r lintReqs.txt
+    - pip install uv==0.11.32
+    - uv sync --frozen --only-group lint
   script:
     - echo "🔍 Running code quality checks..."
-    - flake8 app.py --max-line-length=88 --format=html --htmldir=flake8-report --exit-zero
+    - uv run --no-sync flake8 app.py --max-line-length=88 --format=html --htmldir=flake8-report --exit-zero
     - echo "Running black formatting & isort import sorting checks..."
-    - black --check --diff app.py >> ref-app.py || true
-    - isort --check-only --diff app.py >> ref-app.py || true
+    - uv run --no-sync black --check --diff app.py >> ref-app.py || true
+    - uv run --no-sync isort --check-only --diff app.py >> ref-app.py || true
   artifacts:
     paths:
       - flaskapp/flake8-report/
@@ -103,14 +107,16 @@ hadolint:
 # ==================== SECURITY STAGE ====================
 dep_scan:
   stage: security
-  image: python:3.9
+  image: python:3.13
   before_script:
     - cd flaskapp
-    - pip install pip-audit
+    - pip install pip-audit uv==0.11.32
+    - uv export --frozen --no-dev --no-hashes --format requirements-txt > app-reqs.txt
+    - uv export --frozen --only-group lint --no-hashes --format requirements-txt > lint-reqs.txt
   script:
     - echo "🔒 Running Dependency Scanning..."
-    - pip-audit -f json --output=dep-scan-report.json -r requirements.txt || true
-    - pip-audit -f json --output=lint-dep-scan-report.json -r lintReqs.txt || true
+    - pip-audit -f json --output=dep-scan-report.json -r app-reqs.txt || true
+    - pip-audit -f json --output=lint-dep-scan-report.json -r lint-reqs.txt || true
   artifacts:
     reports:
       dependency_scanning: flaskapp/dep-scan-report.json

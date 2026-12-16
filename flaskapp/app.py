@@ -1,7 +1,9 @@
+import hmac
 import os
 
 from flask import Flask, render_template, json, request, redirect, session
 from flaskext.mysql import MySQL
+from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 
@@ -22,6 +24,23 @@ app.secret_key = os.getenv('FLASK_SECRET_KEY')
 if not app.secret_key:
     app.logger.warning("FLASK_SECRET_KEY is not set; using the built-in key")
     app.secret_key = 'why would I tell you my secret key?'
+
+
+GENERIC_ERROR = 'Something went wrong. Please try again.'
+
+
+def password_matches(stored, given):
+    """Check a login password against the stored value.
+
+    New accounts store a Werkzeug hash. Accounts created before hashing still
+    hold the plain password, so those are compared in constant time until the
+    user signs up again or the row is migrated.
+    """
+    if not stored or not given:
+        return False
+    if stored.startswith(('scrypt:', 'pbkdf2:')):
+        return check_password_hash(stored, given)
+    return hmac.compare_digest(stored.encode(), given.encode())
 
 
 def close_quietly(cursor, conn):
@@ -59,15 +78,18 @@ def signUp():
     try:
         conn = mysql.connect()
         cursor = conn.cursor()
-        cursor.callproc('sp_createUser', (_name, _email, _password))
+        cursor.callproc(
+            'sp_createUser', (_name, _email, generate_password_hash(_password))
+        )
         data = cursor.fetchall()
 
         if len(data) == 0:
             conn.commit()
             return json.dumps({'message': 'User created successfully !'})
         return json.dumps({'error': str(data[0])})
-    except Exception as e:
-        return json.dumps({'error': str(e)})
+    except Exception:
+        app.logger.exception("Sign-up failed")
+        return json.dumps({'error': GENERIC_ERROR})
     finally:
         close_quietly(cursor, conn)
 
@@ -81,19 +103,24 @@ def showSignin():
 def validateLogin():
     conn = cursor = None
     try:
-        _username = request.form['inputEmail']
-        _password = request.form['inputPassword']
+        _username = request.form.get('inputEmail')
+        _password = request.form.get('inputPassword')
+        if not (_username and _password):
+            return render_template(
+                'error.html', error='Wrong Email address or Password'
+            )
 
         conn = mysql.connect()
         cursor = conn.cursor()
         cursor.callproc('sp_validateLogin', (_username,))
         data = cursor.fetchall()
-        if len(data) > 0 and data[0][3] == _password:
+        if len(data) > 0 and password_matches(data[0][3], _password):
             session['user'] = data[0][0]
             return redirect('/userHome')
         return render_template('error.html', error='Wrong Email address or Password')
-    except Exception as e:
-        return render_template('error.html', error=str(e))
+    except Exception:
+        app.logger.exception("Login failed")
+        return render_template('error.html', error=GENERIC_ERROR)
     finally:
         close_quietly(cursor, conn)
 
@@ -123,9 +150,11 @@ def addWish():
 
     conn = cursor = None
     try:
-        _title = request.form['inputTitle']
-        _description = request.form['inputDescription']
+        _title = (request.form.get('inputTitle') or '').strip()
+        _description = (request.form.get('inputDescription') or '').strip()
         _user = session.get('user')
+        if not _title:
+            return render_template('error.html', error='A wish needs a title')
 
         conn = mysql.connect()
         cursor = conn.cursor()
@@ -136,16 +165,19 @@ def addWish():
             conn.commit()
             return redirect('/userHome')
         return render_template('error.html', error='An error occurred!')
-    except Exception as e:
-        return render_template('error.html', error=str(e))
+    except Exception:
+        app.logger.exception("Adding a wish failed")
+        return render_template('error.html', error=GENERIC_ERROR)
     finally:
         close_quietly(cursor, conn)
 
 
 @app.route('/getWish')
 def getWish():
+    # Called by the page's JavaScript, so it always answers in JSON text.
+    # The page runs JSON.parse on the reply, so no JSON content type is set.
     if not session.get('user'):
-        return render_template('error.html', error='Unauthorized Access')
+        return json.dumps({'error': 'Unauthorized Access'}), 401
 
     conn = cursor = None
     try:
@@ -161,8 +193,9 @@ def getWish():
             for wish in wishes
         ]
         return json.dumps(wishes_dict)
-    except Exception as e:
-        return render_template('error.html', error=str(e))
+    except Exception:
+        app.logger.exception("Loading wishes failed")
+        return json.dumps({'error': GENERIC_ERROR}), 500
     finally:
         close_quietly(cursor, conn)
 

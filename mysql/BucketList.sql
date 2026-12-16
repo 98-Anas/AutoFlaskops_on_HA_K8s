@@ -6,22 +6,24 @@ CREATE DATABASE BucketList;
 CREATE TABLE `BucketList`.`tbl_user` (
   `user_id` BIGINT NOT NULL AUTO_INCREMENT,
   `user_name` VARCHAR(45) NULL,
-  `user_username` VARCHAR(45) NULL,
-  `user_password` VARCHAR(45) NULL,
+  `user_username` VARCHAR(255) NULL,
+  -- Holds a Werkzeug password hash (about 160 characters), never the password
+  `user_password` VARCHAR(255) NULL,
   PRIMARY KEY (`user_id`));
 
 USE BucketList;
 
+-- Demo account: username ahmed, password ahmed (stored as a hash)
 INSERT INTO tbl_user
 values
-(10,'ahmed','ahmed','ahmed');
+(10,'ahmed','ahmed','scrypt:32768:8:1$fsa8xEQNWeEK6kJb$64e1d1304d7334f0787774155a51f2e369abe252912044c5933b6e4b901e4519b2393a6227494b99cb9466d761e6432053818bf5be4e8aa8c34ebb1368b7d987');
 
 
 DELIMITER $$
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_createUser`(
-    IN p_name VARCHAR(20),
-    IN p_username VARCHAR(100),
-    IN p_password VARCHAR(20)
+    IN p_name VARCHAR(45),
+    IN p_username VARCHAR(255),
+    IN p_password VARCHAR(255)
 )
 BEGIN
     if ( select exists (select 1 from tbl_user where user_username = p_username) ) THEN
@@ -49,7 +51,7 @@ DELIMITER ;
 
 DELIMITER $$
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_validateLogin`(
-IN p_username VARCHAR(20)
+IN p_username VARCHAR(255)
 )
 BEGIN
     select * from tbl_user where user_username = p_username;
